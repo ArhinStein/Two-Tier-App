@@ -1,0 +1,12 @@
+services:
+  frontend:
+    image: my-frontend:1.0
+    ports:
+       - "8080:80"
+    depends_on:
+       - backend
+
+  backend:
+    image: my-backend:1.0
+    
+
