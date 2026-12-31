@@ -1,5 +1,5 @@
 # This image runs Nginx as a non-root user, so it listens on port 8080.
-FROM nginxinc/nginx-unprivileged:1.28-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY index.html styles.css app.js /usr/share/nginx/html/
