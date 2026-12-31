@@ -1,12 +1,26 @@
 services:
   frontend:
-    image: my-frontend:1.0
+    build: ./frontend
     ports:
-       - "8080:80"
+      - "127.0.0.1:8080:8080"
     depends_on:
-       - backend
+      backend:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
+  # No published port: only the frontend can reach the backend.
   backend:
-    image: my-backend:1.0
-    
-
+    build: ./backend
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

@@ -1,25 +1,25 @@
-# ---------------------------------------------
-# Dockerfile for the Python (Flask) backend
-# ---------------------------------------------
+FROM python:3.13-slim
 
-# 1. Start from a small official Python image
-FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 
-# 2. Set the working folder inside the container
 WORKDIR /app
 
-# 3. Copy the requirements first and install them.
-#    (Doing this before copying the code means Docker can reuse this
-#     layer from cache when you only change app.py - faster rebuilds.)
+# Install dependencies before copying the code, so Docker can reuse this layer
+# when only the code changes.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# 4. Copy the application code
 COPY app.py .
 
-# 5. Document that the app listens on port 5000
+# Run as a user without root privileges.
+RUN useradd --no-create-home --shell /usr/sbin/nologin appuser
+USER appuser
+
 EXPOSE 5000
 
-# 6. Command that runs when the container starts
-CMD ["python", "app.py"]
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/api/health', timeout=2)"]
 
+# Gunicorn is a production server. Flask's built-in server is for development.
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--no-control-socket", "app:app"]

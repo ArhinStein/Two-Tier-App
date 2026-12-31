@@ -3,93 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Two-Tier Demo</title>
-  <style>
-    body {
-      font-family: Arial, sans-serif;
-      background: #eef4ee;
-      display: flex;
-      justify-content: center;
-      padding-top: 60px;
-    }
-    .card {
-      background: white;
-      padding: 30px 40px;
-      border-radius: 10px;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      width: 420px;
-      text-align: center;
-    }
-    h1 { color: #3d6b4f; }
-    input {
-      padding: 8px;
-      width: 70%;
-      border: 1px solid #ccc;
-      border-radius: 5px;
-    }
-    button {
-      padding: 8px 16px;
-      margin-top: 10px;
-      background: #3d6b4f;
-      color: white;
-      border: none;
-      border-radius: 5px;
-      cursor: pointer;
-    }
-    button:hover { background: #2e5240; }
-    #result {
-      margin-top: 20px;
-      padding: 10px;
-      background: #f4f8f4;
-      border-radius: 5px;
-      min-height: 20px;
-    }
-  </style>
+  <title>Two-Tier App</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="card">
-    <h1>Frontend ↔ Backend</h1>
-    <p>This page is served by <b>Nginx</b>. The buttons call the <b>Python</b> backend.</p>
+  <main class="card">
+    <h1>Two-Tier App</h1>
+    <p>Nginx serves this page and forwards API requests to a Python backend.</p>
 
-    <!-- Button 1: simple health check -->
-    <button onclick="checkHealth()">Check Backend Health</button>
+    <button id="health-button" type="button">Check backend health</button>
 
     <hr>
 
-    <!-- Button 2: send a name, get a greeting back -->
-    <input id="name" type="text" placeholder="Type your name">
-    <br>
-    <button onclick="sayHello()">Say Hello</button>
+    <form id="hello-form">
+      <label for="name">Your name</label>
+      <input id="name" type="text" maxlength="50" autocomplete="given-name">
+      <button type="submit">Say hello</button>
+    </form>
 
-    <div id="result">Result will appear here...</div>
-  </div>
-
-  <script>
-    // IMPORTANT: we call "/api/..." (a relative path), NOT "http://backend:5000".
-    // The browser sends the request to Nginx, and Nginx forwards anything
-    // starting with /api/ to the Python container (see nginx.conf).
-
-    async function checkHealth() {
-      try {
-        const response = await fetch("/api/health");
-        const data = await response.json();
-        document.getElementById("result").innerText = "Backend says: " + data.status;
-      } catch (err) {
-        document.getElementById("result").innerText = "Error: cannot reach backend";
-      }
-    }
-
-    async function sayHello() {
-      const name = document.getElementById("name").value || "stranger";
-      try {
-        const response = await fetch("/api/hello?name=" + encodeURIComponent(name));
-        const data = await response.json();
-        document.getElementById("result").innerText = data.message;
-      } catch (err) {
-        document.getElementById("result").innerText = "Error: cannot reach backend";
-      }
-    }
-  </script>
+    <p id="result" role="status">The result will appear here.</p>
+  </main>
 </body>
 </html>
-
