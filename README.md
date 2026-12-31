@@ -1,74 +1,65 @@
-# Two-Tier App: Nginx Frontend + Python Backend
+# Two-Tier App
 
-## Folder layout
-```
-project/
-├── frontend/
-│   ├── index.html     # the web page
-│   ├── nginx.conf     # links frontend to backend (/api/ -> backend:5000)
-│   └── Dockerfile     # multi-stage Nginx image
-└── backend/
-    ├── app.py         # Flask API
-    ├── requirements.txt
-    └── Dockerfile     # Python image
+[![CI](https://github.com/ArhinStein/two-tier-app/actions/workflows/ci.yml/badge.svg)](https://github.com/ArhinStein/two-tier-app/actions/workflows/ci.yml)
+
+A containerized web app with an Nginx frontend and a Python (Flask) backend, run with Docker Compose. I built it to practise container networking, container hardening and automated security checks.
+
+## How it works
+
+```mermaid
+flowchart LR
+    Browser -->|localhost:8080| Nginx[Nginx frontend]
+    Nginx -->|/| Page[Static files]
+    Nginx -->|/api/| Flask[Flask backend, port 5000]
 ```
 
-## How the pieces talk to each other
-```
-Browser ──► http://localhost:8080 ──► Nginx container (port 80)
-                                        │
-                                        ├── "/"     → index.html
-                                        └── "/api/" → backend:5000 (Python container)
-```
-The browser never talks to Python directly. It only talks to Nginx, and Nginx
-forwards `/api/...` requests. This avoids CORS problems and means only ONE port
-needs to be open to the outside world.
+The browser only talks to Nginx, which forwards `/api/` requests to the backend. The backend has no published port, so it can't be reached directly from outside Docker. Using one address for both also means no CORS setup is needed.
 
-## Step 1 - Build the two images
+## Run it
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose.
+
 ```bash
-cd project/backend
-docker build -t my-backend:1.0 .
-
-cd ../frontend
-docker build -t my-frontend:1.0 .
-
-docker images      # you should see both
+git clone https://github.com/ArhinStein/two-tier-app.git
+cd two-tier-app
+docker compose up --build
 ```
 
-## Step 2 - Things your docker-compose.yaml must get right
-1. **Name the backend service `backend`** - nginx.conf uses `http://backend:5000`.
-   (Rename it? Then change `proxy_pass` in nginx.conf and rebuild the frontend.)
-2. **Put both services on the same network** - Compose does this automatically
-   if they are in the same file.
-3. **Publish only the frontend port**, e.g. `"8080:80"`. The backend doesn't need
-   a published port; Nginx reaches it over the internal network.
-4. Optional: `depends_on: [backend]` on the frontend so the backend starts first.
+Open http://localhost:8080. Press Ctrl+C to stop, then run `docker compose down` to remove the containers.
 
-## Step 3 - Test
-- Open http://localhost:8080
-- Click **Check Backend Health** → should show `OK - backend is running`
-- Type a name and click **Say Hello**
+## API
 
-## Common problems
-| Symptom | Likely cause |
-|---|---|
-| Page loads but buttons show "cannot reach backend" | Backend service isn't named `backend`, or backend container crashed (`docker compose logs backend`) |
-| 502 Bad Gateway | Nginx can't reach Python - check the backend is running and listening on `0.0.0.0:5000` |
-| Frontend container exits immediately | Error in nginx.conf - check `docker logs <container>` |
-| "host not found in upstream backend" | Running the frontend alone with `docker run` instead of Compose - the name `backend` only exists inside a Compose network |
+| Request | Response |
+| --- | --- |
+| `GET /api/health` | `{"status": "ok"}` |
+| `GET /api/hello?name=Ama` | `{"message": "Hello, Ama! Greetings from the backend."}` |
 
-## Step 4 - Update compose.yaml to use the pushed images
+Names longer than 50 characters return a 400 error.
 
-This lets anyone (or any machine) run your app without building anything. For Docker Hub:
+## Security
 
-yaml
-services:
-  frontend:
-    image: YOUR_DOCKERHUB_USERNAME/my-frontend:1.0
-    ports:
-      - "8080:80"
-    depends_on:
-      - backend
+- Both containers run as non-root users with a read-only file system and no Linux capabilities.
+- The app is only published on `127.0.0.1`, so other devices on the network can't open it.
+- Nginx sends a Content Security Policy that blocks inline scripts and content from other sites.
+- CI scans the commit history for secrets with gitleaks and checks Python dependencies with pip-audit.
+- Dependabot proposes updates for Python packages, base images and GitHub Actions.
 
-  backend:
-    image: YOUR_DOCKERHUB_USERNAME/my-backend:1.0
+This is a local demo. A public deployment would also need HTTPS, authentication and rate limiting.
+
+## Run the tests
+
+```bash
+pip install -r backend/requirements-dev.txt
+pytest
+ruff check .
+```
+
+CI also builds both images, starts the app and tests it through Nginx.
+
+## Troubleshooting
+
+| Problem | What to check |
+| --- | --- |
+| The page says the backend can't be reached | Run `docker compose ps`, then `docker compose logs backend` |
+| Port 8080 is already in use | Change the first `8080` under `ports` in `compose.yaml` |
+| Nginx reports `host not found in upstream` | Start both services with Compose, because the name `backend` only exists on its network |
